@@ -379,7 +379,7 @@ const VAULT='Cerebro Dot';
    rodando a página velha, com os dados novos chegando pelo realtime, e mostrou
    números e linhas que a página nova já não mostra. Agora a página confere de
    tempos em tempos se a versão publicada mudou e, se mudou, recarrega. */
-const VERSAO='2026-10-29T11:06:55';
+const VERSAO='2026-11-04T14:24:01';
 setInterval(async()=>{
   try{
     const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});
@@ -426,6 +426,10 @@ function areaDaNota(n){
 function mudarArea(a){ AREA=a; try{localStorage.setItem('vet_area',a);}catch(e){} render(); }
 const hora=s=>s?String(s).slice(11,16):'';
 
+/* 04/11: puladas e erros contam NOTAS distintas na semana; as vezes vão entre
+   parênteses (a mesma nota pulada em 5 execuções não é "5 puladas") */
+const nPul=p=>`${num(p.puladas)} nota(s) pulada(s)${(p.puladas_vezes||0)>(p.puladas||0)?` (${num(p.puladas_vezes)} vezes)`:''}`;
+const nErr=p=>p.erros?`<b style="color:var(--err)">${num(p.erros)} nota(s) com erro${(p.erros_vezes||0)>p.erros?` (${num(p.erros_vezes)} vezes)`:''}</b>`:'0 erro';
 const G1='Índice e publicação', G2='Adoção do time', G3='Corte do vault';
 const METRICAS=[
   {k:'fora_indice', g:G1, rot:'Notas fora do índice', bom:'baixo', hist:'corpus', hoje:true,
@@ -449,11 +453,11 @@ const METRICAS=[
      if(!p.execucoes&&p.inicio) return `só a execução de ${quandoExec(p.inicio)} (medição anterior à soma semanal)`;
      if(!p.execucoes) return 'nenhuma execução da rotina em 7 dias';
      return `notas publicadas em 7 dias · ${num(p.execucoes)} execução(ões) · ${num(p.ja_em_dia)} já em dia · `
-       +`${num(p.puladas)} pulada(s) · ${p.erros?`<b style="color:var(--err)">${num(p.erros)} erro(s)</b>`:'0 erro'}<br>última execução <span class="quando">${quandoExec(p.inicio)}</span>`;}},
+       +`${nPul(p)} · ${nErr(p)}<br>última execução <span class="quando">${quandoExec(p.inicio)}</span>`;}},
   {k:'pub_problemas', g:G1, rot:'Problemas na publicação (semana)', bom:'baixo', hoje:true,
-   va:d=>{const a=PA_PUB(d); return {v:(a.erros||0)+(a.puladas||0), pe:`${num(a.erros||0)} erro · ${num(a.puladas||0)} pulada`};},
+   va:d=>{const a=PA_PUB(d); return {v:(a.erros||0)+(a.puladas||0), pe:`notas distintas em 7 dias · ${num(a.erros||0)} com erro · ${num(a.puladas||0)} pulada(s)`};},
    v:d=>{const p=PUB(d); return p.inicio==null?null:(p.erros||0)+(p.puladas||0)+(p.adiadas||0)+(p.sumidas||0);},
-   pe:d=>{const p=PUB(d); return `${num(p.erros)} erro · ${num(p.puladas)} pulada · ${num(p.adiadas)} adiada · ${num(p.sumidas)} sumida do disco`;}},
+   pe:d=>{const p=PUB(d); return `notas distintas em 7 dias: ${nErr(p)} · ${nPul(p)} · ${num(p.adiadas)} adiada · ${num(p.sumidas)} sumida do disco`;}},
   {k:'acervo', g:G1, rot:'Notas no Cérebro', bom:'alto', hist:'corpus',
    va:d=>({v:PA_IX(d).vault||0, pe:'notas da área, publicadas todo dia até o corte'}),
    v:d=>IX(d).vault, pe:()=>'notas do vault, publicadas todo dia até o corte'},
@@ -905,14 +909,14 @@ function fila(){
   if(AREA){
     const ia=PA_IX(COR), pa=PA_PUB(COR);
     g1=grupo('Pessoas',[],'sem recorte por área');
-    g2=grupo('Publicação',[[pa.puladas||0,'pulada(s) pela rotina'],[pa.erros||0,'erro(s) em 7 dias',null,true]]);
+    g2=grupo('Publicação',[[pa.puladas||0,'nota(s) pulada(s) pela rotina em 7 dias'],[pa.erros||0,'nota(s) com erro em 7 dias',null,true]]);
     g3=grupo('Limpar o vault',[[ia.limpar||0,'vazios, conflitos ou caractere quebrado']]);
     $('fila-sub').textContent=`área ${AREA} · .bak e .py sem recorte por área`;
   }else{
     g1=grupo('Pessoas',[[semInstalar.length,'sem o Cérebro instalado',semInstalar],
                         [semMigrar.length,'instalaram, falta o /migrar',semMigrar]]);
     g2=grupo('Publicação',[[p.puladas_ultima??p.puladas??0,'nota(s) sem área, a rotina pula',p.puladas_lista],
-                           [p.erros||0,'erro(s) na publicação em 7 dias',null,true],
+                           [p.erros||0,'nota(s) com erro na publicação em 7 dias',p.erros_semana,true],
                            [x.sumidas||0,'sumiram do disco: apagar no Cérebro']]);
     g3=grupo('Limpar o vault',[[x.vazias||0,'arquivos vazios'],[x.conflito||0,'cópias de conflito do OneDrive'],
                                [x.utf8||0,'nota com caractere quebrado'],[COR.bak||0,'backups .bak'],
