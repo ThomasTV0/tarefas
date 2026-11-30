@@ -299,7 +299,7 @@
   <div class="hd">
     <div class="logo"></div><div class="marca">DOT</div><div class="sep"></div>
     <div class="tit">Cérebro</div>
-    <nav class="nav"><a href="index.html">Tasks</a><a href="batimento.html">Batimento</a><span class="on">Cérebro</span><a href="duvidas.html">Dúvidas</a></nav>
+    <nav class="nav"><a href="roadmap.html">Roadmap</a><a href="index.html">Tasks</a><a href="batimento.html">Batimento</a><span class="on">Cérebro</span><a href="duvidas.html">Dúvidas</a></nav>
     <div class="dir"><span class="live-dot"></span><span id="hd-est">—</span>
       <button class="sair" onclick="sair()">sair</button></div>
   </div>
@@ -379,7 +379,7 @@ const VAULT='Cerebro Dot';
    rodando a página velha, com os dados novos chegando pelo realtime, e mostrou
    números e linhas que a página nova já não mostra. Agora a página confere de
    tempos em tempos se a versão publicada mudou e, se mudou, recarrega. */
-const VERSAO='2026-11-04T14:24:01';
+const VERSAO='2026-11-30T16:46:28';
 setInterval(async()=>{
   try{
     const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});
@@ -454,10 +454,20 @@ const METRICAS=[
      if(!p.execucoes) return 'nenhuma execução da rotina em 7 dias';
      return `notas publicadas em 7 dias · ${num(p.execucoes)} execução(ões) · ${num(p.ja_em_dia)} já em dia · `
        +`${nPul(p)} · ${nErr(p)}<br>última execução <span class="quando">${quandoExec(p.inicio)}</span>`;}},
-  {k:'pub_problemas', g:G1, rot:'Problemas na publicação (semana)', bom:'baixo', hoje:true,
+  /* 30/11 (Thomas, "Sim, só o aberto"): o número é o que ficou aberto na ÚLTIMA execução (cada uma reavalia
+     tudo o que mudou), não a soma da semana: a semana de 24–27/11 mostrava 1.960 que já estavam resolvidos.
+     Foto antiga, sem `abertas`, cai na conta da semana. */
+  {k:'pub_problemas', g:G1, rot:'Problemas na publicação (abertos)', bom:'baixo', hoje:true,
    va:d=>{const a=PA_PUB(d); return {v:(a.erros||0)+(a.puladas||0), pe:`notas distintas em 7 dias · ${num(a.erros||0)} com erro · ${num(a.puladas||0)} pulada(s)`};},
-   v:d=>{const p=PUB(d); return p.inicio==null?null:(p.erros||0)+(p.puladas||0)+(p.adiadas||0)+(p.sumidas||0);},
-   pe:d=>{const p=PUB(d); return `notas distintas em 7 dias: ${nErr(p)} · ${nPul(p)} · ${num(p.adiadas)} adiada · ${num(p.sumidas)} sumida do disco`;}},
+   v:d=>{const p=PUB(d); if(p.inicio==null) return null;
+     return p.abertas?p.abertas.total:(p.erros||0)+(p.puladas||0)+(p.adiadas||0)+(p.sumidas||0);},
+   pe:d=>{const p=PUB(d), a=p.abertas;
+     if(!a) return `notas distintas em 7 dias: ${nErr(p)} · ${nPul(p)} · ${num(p.adiadas)} adiada · ${num(p.sumidas)} sumida do disco`;
+     return `abertos depois da execução de <span class="quando">${quandoExec(p.inicio)}</span>: `
+       +`${a.erros?`<b style="color:var(--err)">${num(a.erros)} com erro</b>`:'0 erro'} · ${num(a.puladas)} pulada(s) · `
+       +`${num(a.adiadas)} adiada(s) · ${num(a.sumidas)} sumida(s) do disco`
+       +(a.parada_por_limite?' · <b style="color:var(--err)">parou no limite do Cérebro</b>':'')
+       +`<br><span style="opacity:.8">na semana passaram ${num(p.puladas)} pulada(s) e ${num(p.adiadas)} adiada(s), já resolvidas se não estão acima</span>`;}},
   {k:'acervo', g:G1, rot:'Notas no Cérebro', bom:'alto', hist:'corpus',
    va:d=>({v:PA_IX(d).vault||0, pe:'notas da área, publicadas todo dia até o corte'}),
    v:d=>IX(d).vault, pe:()=>'notas do vault, publicadas todo dia até o corte'},
