@@ -429,7 +429,7 @@ const VAULT='Cerebro Dot';
    rodando a página velha, com os dados novos chegando pelo realtime, e mostrou
    números e linhas que a página nova já não mostra. Agora a página confere de
    tempos em tempos se a versão publicada mudou e, se mudou, recarrega. */
-const VERSAO='2026-12-02T17:36:34';
+const VERSAO='2026-12-02T18:25:32';
 setInterval(async()=>{
   try{
     const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});
@@ -666,6 +666,10 @@ async function carregar(){
      sem ela, o ranking de consulta usa o registro da skill */
   try{ const u=await sb.from('vet_uso_servidor').select('data,pessoa,notas_distintas,chamadas,buscas,leituras,escritas,outras,erros,nao_encontrado').limit(20000);
        USO_SERV=u.error?[]:(u.data||[]); }catch(e){ USO_SERV=[]; }
+  /* 02/12: a conta das rotinas (`automacao` no log → "Rotinas (automacao)") não
+     é pessoa: sai de toda contagem de pessoas e volta só no "Quem mais usa"
+     (bloco de rotinas) e numa linha à parte do "Uso por pessoa". */
+  USO_ROT=USO_SERV.filter(r=>/rotina/i.test(r.pessoa)); USO_SERV=USO_SERV.filter(r=>!/rotina/i.test(r.pessoa));
   /* 02/12: notas distintas e mais lidas — só agregados por janela (sql v5) */
   try{ const n=await sb.from('vet_uso_notas').select('janela,tipo,chave,leituras,notas,pessoas,parcial,ocultas,desde').limit(5000);
        USO_NOTAS=n.error?[]:(n.data||[]); }catch(e){ USO_NOTAS=[]; }
@@ -970,7 +974,7 @@ function areasCerebro(){
    Consulta: o export do servidor (vet_uso_servidor) quando existir; até lá, o
    registro da skill (cerebro_consultas), que subestima. Rotinas automáticas
    ficam marcadas e embaixo, separadas das pessoas. */
-let USO_MODO='criacao', USO_DIAS=30, USO_SERV=[];
+let USO_MODO='criacao', USO_DIAS=30, USO_SERV=[], USO_ROT=[];
 function usoQuem(){
   $('uso-modo').innerHTML=[['criacao','criação'],['consulta','consulta']].map(([k,r])=>
     `<button class="tab ${k===USO_MODO?'on':''}" onclick="USO_MODO='${k}';usoQuem()">${r}</button>`).join('');
@@ -991,7 +995,7 @@ function usoQuem(){
       /* 02/12: buscas (consultar_cerebro) do log do servidor. A leitura fica na
          tabela "Uso por pessoa": rotinas e scripts leem milhares de notas com
          o token do Thomas e engoliriam a barra de todo mundo. */
-      USO_SERV.filter(r=>r.data>=ini).forEach(r=>{pontos[r.pessoa]=pontos[r.pessoa]||[0,0,0];
+      [...USO_SERV,...USO_ROT].filter(r=>r.data>=ini).forEach(r=>{pontos[r.pessoa]=pontos[r.pessoa]||[0,0,0];
         pontos[r.pessoa][0]+=(r.buscas||0); pontos[r.pessoa][2]+=(r.leituras||0);});
       rod='Buscas no Cérebro (consultar_cerebro), do log do servidor. Leituras e escritas estão em "Uso por pessoa", abaixo.';
     }else{
@@ -1049,10 +1053,21 @@ function usoPessoas(){
       <td>${ult[p]?diaBR(ult[p]):'—'}</td></tr>`;
   const linhaSem=p=>`<tr class="sem"><td>${esc(p)}</td><td colspan="7" style="text-align:left">sem uso no período</td>
       <td>${ult[p]?diaBR(ult[p]):'nunca'}</td></tr>`;
+  /* 02/12: a conta das rotinas, numa linha à parte, fora da contagem de pessoas */
+  const R={}, ultR={};
+  USO_ROT.forEach(r=>{ if((r.chamadas||0)>0&&r.data>(ultR[r.pessoa]||'')) ultR[r.pessoa]=r.data; });
+  USO_ROT.filter(r=>r.data>=ini&&(r.chamadas||0)>0).forEach(r=>{
+    const x=R[r.pessoa]=R[r.pessoa]||{dias:new Set(),buscas:0,leituras:0,escritas:0,outras:0,nao:0,erros:0};
+    x.dias.add(r.data); x.buscas+=r.buscas||0; x.leituras+=r.leituras||0; x.escritas+=r.escritas||0;
+    x.outras+=r.outras||0; x.nao+=r.nao_encontrado||0; x.erros+=r.erros||0; });
+  const linhaRot=([p,x])=>`<tr class="rot" style="opacity:.65" title="conta das rotinas, não é pessoa">
+      <td>${esc(p)} <small>conta das rotinas</small></td>
+      ${c(x.dias.size)}${c(x.buscas)}${c(x.leituras)}${dist(p)}${c(x.escritas)}${c(x.nao)}${c(x.erros,'ruim')}
+      <td>${ultR[p]?diaBR(ultR[p]):'—'}</td></tr>`;
   const ndesde=(USO_NOTAS.find(x=>x.tipo==='janela')||{}).desde;
   $('up').innerHTML=`<table class="ut"><thead><tr><th>Pessoa</th><th>Dias com uso</th><th>Buscas</th><th>Leituras</th>
       <th>Notas distintas</th><th>Escritas</th><th>Sem resultado</th><th>Erros</th><th>Último uso</th></tr></thead>
-      <tbody>${lin.map(linha).join('')}${sem.map(linhaSem).join('')}</tbody></table>
+      <tbody>${lin.map(linha).join('')}${sem.map(linhaSem).join('')}${Object.entries(R).map(linhaRot).join('')}</tbody></table>
     <div class="nota-rod">Do log de uso do servidor (consultar_log), coletado todo dia pela medição das 10h35; o log começa em ${fmtBR(prim)}.
       Só contagens: a busca e o pedido de cada um ficam no servidor. Buscas = consultar_cerebro · leituras = ler_nota ·
       escritas = escrever_nota e editar_nota · sem resultado = ler_nota que voltou "Nenhum resultado".
