@@ -267,6 +267,21 @@
     padding:1px 8px;white-space:nowrap}
   .eti.passo{color:var(--laranja-escuro);border-color:var(--laranja-tint);background:var(--laranja-tint)}
   @media(max-width:620px){.ta{grid-template-columns:16px minmax(0,1fr) auto}.ta .eti.dono{display:none}}
+  /* 02/12: frentes em aberto — abre e fecha com um clique; mesmo visual das tarefas */
+  .fr-tog{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font:inherit}
+  .fr-tog:focus-visible{outline:2px solid var(--laranja-escuro);outline-offset:2px;border-radius:4px}
+  .fr-tog .seta{display:inline-block;width:12px;color:var(--laranja-escuro);transition:transform .15s}
+  .fr-tog[aria-expanded="true"] .seta{transform:rotate(90deg)}
+  .fr-g{font:700 11px var(--fonte);color:var(--texto-sec);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 2px}
+  .fr-g:first-child{margin-top:4px}
+  .ta.fr{grid-template-columns:16px minmax(0,1fr) auto auto 118px;align-items:center}
+  .ta.fr .est{padding:2px 8px;font-size:11px}
+  .ta.fr.feito .tt{text-decoration:line-through;color:var(--texto-sec)}
+  .ta.fr .mk.doing{color:var(--laranja-escuro)}
+  .est.parado{border-style:dashed;border-color:var(--grafite-3);color:var(--grafite-2)}
+  .ta.fr .cel{display:none}
+  @media(max-width:620px){.ta.fr{grid-template-columns:16px minmax(0,1fr) 108px}
+    .ta.fr .eti,.ta.fr .vaz{display:none}.ta.fr .cel{display:inline}}
   /* 29/10: cada estado com marca própria, e continua clicável (é um select
      com cara de etiqueta). Sem azul; vermelho discreto só para travado. */
   .est{appearance:none;-webkit-appearance:none;font:650 11.5px var(--fonte);border-radius:99px;
@@ -343,6 +358,12 @@
     </div>
 
     <div class="pn">
+      <h3><button class="fr-tog" id="fr-tog" onclick="alternarFrentes()" aria-expanded="false" aria-controls="fr">
+        <span class="seta" id="fr-seta">▸</span> Frentes em aberto</button> <span id="fr-sub">—</span></h3>
+      <div id="fr" hidden></div>
+    </div>
+
+    <div class="pn">
       <h3>Como está evoluindo <span id="g-sub"></span><span class="recorte" id="g-rec"></span></h3>
       <div class="gcabe" id="g-tabs"></div>
       <svg class="chart" id="chart" preserveAspectRatio="none"></svg>
@@ -408,7 +429,7 @@ const VAULT='Cerebro Dot';
    rodando a página velha, com os dados novos chegando pelo realtime, e mostrou
    números e linhas que a página nova já não mostra. Agora a página confere de
    tempos em tempos se a versão publicada mudou e, se mudou, recarrega. */
-const VERSAO='2026-12-02T17:08:15';
+const VERSAO='2026-12-02T17:14:40';
 setInterval(async()=>{
   try{
     const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});
@@ -648,6 +669,9 @@ async function carregar(){
   /* 02/12: notas distintas e mais lidas — só agregados por janela (sql v5) */
   try{ const n=await sb.from('vet_uso_notas').select('janela,tipo,chave,leituras,notas,pessoas,parcial,ocultas,desde').limit(5000);
        USO_NOTAS=n.error?[]:(n.data||[]); }catch(e){ USO_NOTAS=[]; }
+  /* 02/12: frentes em aberto (sql v6, catálogo FRENTES) */
+  try{ const f=await sb.from('vet_frentes').select('*').neq('estado','fora').order('grupo_ordem').order('ordem').limit(500);
+       FRENTES=f.error?[]:(f.data||[]); }catch(e){ FRENTES=[]; }
   if(c.error){
     toast('Erro ao carregar: '+c.error.message);
     return;
@@ -665,7 +689,7 @@ let CONS_TODAS=[];
 function realtime(){
   if(CANAL) return;
   CANAL=sb.channel('rt-vetorial');
-  ['vet_corpus_dia','cerebro_adocao_dia','cerebro_consultas','vet_plano','vet_bloqueios'].forEach(t=>
+  ['vet_corpus_dia','cerebro_adocao_dia','cerebro_consultas','vet_plano','vet_bloqueios','vet_frentes'].forEach(t=>
     CANAL.on('postgres_changes',{event:'*',schema:'public',table:t},carregar));
   CANAL.subscribe();
 }
@@ -680,7 +704,7 @@ function render(){
   $('area-sel').innerHTML=`<option value="">todas</option>`
     +AREAS.map(a=>`<option ${a===AREA?'selected':''}>${a}</option>`).join('');
   $('t-rot').textContent=AREA?`Dados · área ${AREA}`:'Dados';
-  tiles(); timeline(); tarefas(); grafico(); areasCerebro(); usoQuem(); usoPessoas(); notasLidas(); fila();
+  tiles(); timeline(); tarefas(); frentes(); grafico(); areasCerebro(); usoQuem(); usoPessoas(); notasLidas(); fila();
   $('rod-gw').innerHTML = COR
     ? `Cérebro ${COR.health_ok?`<b>no ar</b> · ${num(COR.health_ms)} ms`:'<b>fora</b>'} · medido em ${fmtBR(COR.data)}`
     : 'sem medição';
@@ -1135,6 +1159,52 @@ function tarefas(){
       ${passo?`<span class="eti passo">passo ${esc(passo)}</span>`:'<span></span>'}
       <span class="eti dono">${esc(b.dono)}</span></div>`;
   }).join('');
+}
+
+/* ── frentes em aberto (02/12) ──
+   O Thomas: "coloca essas tasks no painel do cerebro. deixa de uma forma que
+   eu consigo abrir uma aba com essas tasks ou esconder elas". Começa FECHADA
+   (a página já é longa; o resumo fica no título) e lembra a escolha neste
+   navegador. Os itens vêm do catálogo FRENTES pelo `vetorial_cli.py frentes`;
+   aqui só muda o estado. */
+let FRENTES=[];
+const FR_EST={todo:['○','a fazer'],doing:['◐','andando'],parado:['⚠','parado'],done:['✓','feito']};
+const frAberta=()=>{try{return localStorage.getItem('vet_frentes_aberta')==='1';}catch(e){return false;}};
+function alternarFrentes(){
+  const v=!frAberta(); try{localStorage.setItem('vet_frentes_aberta',v?'1':'0');}catch(e){}
+  frentes(v);
+}
+function frentes(forca){
+  const ab=forca===undefined?frAberta():forca;
+  $('fr').hidden=!ab; $('fr-tog').setAttribute('aria-expanded',ab?'true':'false');
+  const n=k=>FRENTES.filter(f=>f.estado===k).length;
+  $('fr-sub').textContent=FRENTES.length
+    ?`${n('todo')+n('doing')} em aberto · ${n('doing')} andando · ${n('parado')} parados · ${n('done')} feitos${ab?'':' · clique para abrir'}`:'';
+  if(!ab) return;
+  if(!FRENTES.length){$('fr').innerHTML='<div class="vazio">sem frentes publicadas — rode <code>py vetorial_cli.py frentes</code>.</div>';return;}
+  const grupos=[...new Map(FRENTES.map(f=>[f.grupo,f.grupo_rotulo])).entries()];
+  const peso={doing:0,todo:1,parado:2,done:3};
+  const linha=f=>{const [mk]=FR_EST[f.estado]||['○'];
+    const quem=[f.dono,f.sessao?`sessão ${f.sessao}`:''].filter(Boolean).join(' · ');
+    return `<div class="ta fr ${f.estado==='done'?'feito':''}">
+      <span class="mk ${esc(f.estado)}">${mk}</span>
+      <span class="tt">${esc(f.titulo)}${f.detalhe||quem?`<small>${esc(f.detalhe||'')}${f.detalhe&&quem?'<span class="cel"> · </span>':''}<span class="cel">${esc(quem)}</span></small>`:''}</span>
+      ${f.sessao?`<span class="eti passo" title="a sessão que cuida">${esc(f.sessao)}</span>`:'<span class="vaz"></span>'}
+      <span class="eti dono">${esc(f.dono)}</span>
+      <select class="est ${esc(f.estado)}" title="mudar o estado" aria-label="estado de ${esc(f.titulo)}" onchange="mudarFrente('${esc(f.id)}',this.value)">
+        ${Object.entries(FR_EST).map(([k,[m,r]])=>`<option value="${k}" ${k===f.estado?'selected':''}>${m} ${r}</option>`).join('')}
+      </select></div>`;};
+  $('fr').innerHTML=grupos.map(([g,rot])=>{
+    const its=FRENTES.filter(f=>f.grupo===g).sort((a,b)=>(peso[a.estado]-peso[b.estado])||(a.ordem-b.ordem));
+    return `<div class="fr-g">${esc(rot)}</div><div class="tas">${its.map(linha).join('')}</div>`;
+  }).join('')+`<div class="nota-rod">○ a fazer · ◐ andando · ⚠ parado de propósito · ✓ feito. O estado muda aqui;
+    título, dono e grupo vêm do catálogo (<code>py vetorial_cli.py frentes</code>, ou <code>--marcar ID=feito</code>).</div>`;
+}
+async function mudarFrente(id,v){
+  const {error}=await sb.from('vet_frentes').update({estado:v}).eq('id',id);
+  const f=FRENTES.find(x=>x.id===id);
+  if(error){toast('Não salvou: '+error.message);carregar();return;}
+  if(f){f.estado=v; toast(f.titulo.slice(0,40)+' → '+FR_EST[v][1]); frentes();}
 }
 
 function mostrarApp(s){USER=s.user;$('gate').classList.remove('show');$('app').classList.add('show');carregar();realtime();}
