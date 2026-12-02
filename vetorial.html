@@ -222,6 +222,13 @@
   .rk b{text-align:right;font-variant-numeric:tabular-nums}
   .rk .trk i{background:var(--grafite-2)}
   .rk.rot{opacity:.6}.rk.rot .trk i{background:var(--borda-2)}
+  /* 02/12: notas mais lidas — nome da nota em cima, pasta embaixo */
+  .rk.nl{grid-template-columns:22px minmax(0,1.7fr) minmax(40px,1fr) 78px}
+  .rk.nl .trk i{background:var(--laranja)}
+  .nl-n{display:flex;flex-direction:column;min-width:0}
+  .nl-n span,.nl-n small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nl-n small{font-size:10.5px;color:var(--texto-sec)}
+  .rk.nl b small{font-weight:500;color:var(--texto-sec)}
   @media(max-width:700px){.arow{grid-template-columns:84px minmax(0,1fr) 110px}.rk{grid-template-columns:18px 96px minmax(0,1fr) 50px}}
   /* uso por pessoa pelo log do servidor (02/12) */
   .ut-wrap{overflow-x:auto}
@@ -359,6 +366,12 @@
     </div>
 
     <div class="pn">
+      <h3>Notas e áreas mais lidas <span id="nl-sub">—</span><span class="recorte" id="nl-rec"></span></h3>
+      <div class="grid2" id="nl"></div>
+      <div class="nota-rod" id="nl-rod"></div>
+    </div>
+
+    <div class="pn">
       <h3>Fila de trabalho <span id="fila-sub">—</span></h3>
       <div class="fgrupos" id="fila"></div>
     </div>
@@ -395,7 +408,7 @@ const VAULT='Cerebro Dot';
    rodando a página velha, com os dados novos chegando pelo realtime, e mostrou
    números e linhas que a página nova já não mostra. Agora a página confere de
    tempos em tempos se a versão publicada mudou e, se mudou, recarrega. */
-const VERSAO='2026-12-02T16:45:06';
+const VERSAO='2026-12-02T17:08:15';
 setInterval(async()=>{
   try{
     const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});
@@ -632,6 +645,9 @@ async function carregar(){
      sem ela, o ranking de consulta usa o registro da skill */
   try{ const u=await sb.from('vet_uso_servidor').select('data,pessoa,notas_distintas,chamadas,buscas,leituras,escritas,outras,erros,nao_encontrado').limit(20000);
        USO_SERV=u.error?[]:(u.data||[]); }catch(e){ USO_SERV=[]; }
+  /* 02/12: notas distintas e mais lidas — só agregados por janela (sql v5) */
+  try{ const n=await sb.from('vet_uso_notas').select('janela,tipo,chave,leituras,notas,pessoas,parcial,ocultas,desde').limit(5000);
+       USO_NOTAS=n.error?[]:(n.data||[]); }catch(e){ USO_NOTAS=[]; }
   if(c.error){
     toast('Erro ao carregar: '+c.error.message);
     return;
@@ -664,7 +680,7 @@ function render(){
   $('area-sel').innerHTML=`<option value="">todas</option>`
     +AREAS.map(a=>`<option ${a===AREA?'selected':''}>${a}</option>`).join('');
   $('t-rot').textContent=AREA?`Dados · área ${AREA}`:'Dados';
-  tiles(); timeline(); tarefas(); grafico(); areasCerebro(); usoQuem(); usoPessoas(); fila();
+  tiles(); timeline(); tarefas(); grafico(); areasCerebro(); usoQuem(); usoPessoas(); notasLidas(); fila();
   $('rod-gw').innerHTML = COR
     ? `Cérebro ${COR.health_ok?`<b>no ar</b> · ${num(COR.health_ms)} ms`:'<b>fora</b>'} · medido em ${fmtBR(COR.data)}`
     : 'sem medição';
@@ -998,19 +1014,68 @@ function usoPessoas(){
   const prim=USO_SERV.map(r=>r.data).sort()[0];
   $('up-sub').textContent=`${lin.length} de ${equipe.length} pessoas usaram · ${UP_DIAS?`últimos ${UP_DIAS} dias`:`desde ${fmtBR(prim)}`}`;
   const c=(v,cls)=>`<td class="${v?(cls||''):'zero'}">${num(v)}</td>`;
+  /* 02/12: notas distintas lidas no recorte (vet_uso_notas, tipo pessoa).
+     Parcial (a listagem do log bateu em 100 num dia) = "≥ N". */
+  const dist=p=>{const r=USO_NOTAS.find(x=>x.janela===UP_DIAS&&x.tipo==='pessoa'&&x.chave===p);
+    if(!r) return `<td class="zero">—</td>`;
+    return `<td title="${r.parcial?'parcial: o log mostra até 100 leituras por dia':''}">${r.parcial?'≥ ':''}${num(r.notas)}</td>`;};
   const linha=([p,x])=>`<tr title="${esc(`outras ferramentas (anexo, histórico, lixeira…): ${num(x.outras)}`)}">
       <td>${esc(p)}${p==='Thomas'?' <small>com as rotinas</small>':''}</td>
-      ${c(x.dias.size)}${c(x.buscas)}${c(x.leituras)}${c(x.escritas)}${c(x.nao)}${c(x.erros,'ruim')}
+      ${c(x.dias.size)}${c(x.buscas)}${c(x.leituras)}${dist(p)}${c(x.escritas)}${c(x.nao)}${c(x.erros,'ruim')}
       <td>${ult[p]?diaBR(ult[p]):'—'}</td></tr>`;
-  const linhaSem=p=>`<tr class="sem"><td>${esc(p)}</td><td colspan="6" style="text-align:left">sem uso no período</td>
+  const linhaSem=p=>`<tr class="sem"><td>${esc(p)}</td><td colspan="7" style="text-align:left">sem uso no período</td>
       <td>${ult[p]?diaBR(ult[p]):'nunca'}</td></tr>`;
+  const ndesde=(USO_NOTAS.find(x=>x.tipo==='janela')||{}).desde;
   $('up').innerHTML=`<table class="ut"><thead><tr><th>Pessoa</th><th>Dias com uso</th><th>Buscas</th><th>Leituras</th>
-      <th>Escritas</th><th>Sem resultado</th><th>Erros</th><th>Último uso</th></tr></thead>
+      <th>Notas distintas</th><th>Escritas</th><th>Sem resultado</th><th>Erros</th><th>Último uso</th></tr></thead>
       <tbody>${lin.map(linha).join('')}${sem.map(linhaSem).join('')}</tbody></table>
     <div class="nota-rod">Do log de uso do servidor (consultar_log), coletado todo dia pela medição das 10h35; o log começa em ${fmtBR(prim)}.
       Só contagens: a busca e o pedido de cada um ficam no servidor. Buscas = consultar_cerebro · leituras = ler_nota ·
       escritas = escrever_nota e editar_nota · sem resultado = ler_nota que voltou "Nenhum resultado".
-      O Thomas inclui as rotinas e os scripts que rodam com o token dele.</div>`;
+      O Thomas inclui as rotinas e os scripts que rodam com o token dele.
+      ${ndesde?`Notas distintas = notas diferentes lidas no recorte, contadas desde ${fmtBR(ndesde)} (antes disso o log não guardava a nota);
+      "≥" = parcial, o log mostra até 100 leituras por pessoa e dia.`:''}</div>`;
+}
+
+/* ── notas e áreas mais lidas (02/12) ──
+   Pedido do Thomas: "Distintas e mais lidas". Só agregados por janela, feitos
+   pelo `vetorial_cli.py uso-notas`: nenhuma linha liga pessoa a nota. Sem o
+   Thomas (rotinas e scripts leem com o token dele). Nota e área só aparecem
+   com 2 ou mais leitores; a lista inteira só com 3 ou mais na janela. */
+let NL_DIAS=30, USO_NOTAS=[];
+function notasLidas(){
+  $('nl-rec').innerHTML=RECORTES.map(([n,r])=>
+    `<button class="tab ${n===NL_DIAS?'on':''}" onclick="NL_DIAS=${n};notasLidas()">${r}</button>`).join('');
+  const J=USO_NOTAS.filter(x=>x.janela===NL_DIAS), res=J.find(x=>x.tipo==='janela');
+  if(!res){
+    $('nl-sub').textContent=''; $('nl').innerHTML='<div class="vazio">sem dado ainda — rode <code>py vetorial_cli.py uso-notas --desde 2026-11-30</code>.</div>';
+    $('nl-rod').textContent=''; return;
+  }
+  $('nl-sub').textContent=`${num(res.notas)} notas lidas por ${num(res.pessoas)} pessoas · ${NL_DIAS?`últimos ${NL_DIAS} dias`:'tudo'} · sem o Thomas`;
+  const notas=J.filter(x=>x.tipo==='nota').sort((a,b)=>(b.leituras-a.leituras)||(b.pessoas-a.pessoas));
+  const areas=J.filter(x=>x.tipo==='area').sort((a,b)=>(a.chave==='outras áreas')-(b.chave==='outras áreas')||(b.leituras-a.leituras));
+  const mxN=Math.max(...notas.map(x=>x.leituras),1), mxA=Math.max(...areas.map(x=>x.leituras),1);
+  const nome=c=>{const s=String(c).replace(/\//g,'\\'), i=s.lastIndexOf('\\');
+    return {arq:s.slice(i+1).replace(/\.md$/i,''), pasta:i>0?s.slice(0,i):''};};
+  const rowN=(x,i)=>{const n=nome(x.chave);
+    return `<div class="rk nl" title="${esc(x.chave)}"><span class="ps2">${i+1}</span>
+      <span class="nl-n"><span>${esc(n.arq)}</span>${n.pasta?`<small>${esc(n.pasta)}</small>`:''}</span>
+      <div class="trk"><i style="width:${(x.leituras/mxN)*100}%"></i></div>
+      <b>${num(x.leituras)}<small> · ${num(x.pessoas)} p.</small></b></div>`;};
+  const rowA=x=>`<div class="arow ${x.chave==='outras áreas'?'fosco':''}"><span>${esc(x.chave)}</span>
+      <div class="trk"><i style="width:${(x.leituras/mxA)*100}%"></i></div>
+      <b>${num(x.leituras)} leit. · ${num(x.notas)} notas${x.pessoas?` · ${num(x.pessoas)} p.`:''}</b></div>`;
+  const escondida=res.parcial;
+  $('nl').innerHTML=`<div><div class="nota-rod" style="margin:0 0 6px"><b>Notas</b></div>
+      ${escondida?'<div class="vazio">menos de 3 pessoas leram no período: a lista diria quem leu.</div>'
+        :(notas.length?notas.map(rowN).join(''):'<div class="vazio">nenhuma nota lida por 2 ou mais pessoas neste recorte.</div>')}</div>
+    <div><div class="nota-rod" style="margin:0 0 6px"><b>Áreas</b></div>
+      ${escondida?'<div class="vazio">—</div>':(areas.length?areas.map(rowA).join(''):'<div class="vazio">sem leitura neste recorte.</div>')}</div>`;
+  $('nl-rod').innerHTML=`Leituras (ler_nota com resultado) do log do servidor, desde ${fmtBR(res.desde)}: antes disso o log não guardava a nota.
+    Sem o Thomas: rotinas e scripts leem milhares de notas com o token dele. Não mostra quem leu: só quantas pessoas
+    ("p."). Nota e área aparecem com 2 ou mais leitores; as áreas com um leitor só vão somadas em "outras áreas";
+    o briefing _AGENTE_ de cada um não entra.${res.ocultas?` ${num(res.ocultas)} nota(s) fora da lista por ter nome de cliente no caminho.`:''}
+    Área pela pasta da nota, como em "Quanto cada área tem".`;
 }
 
 /* ── fila de trabalho: o que pede uma pessoa, não uma rotina ──
