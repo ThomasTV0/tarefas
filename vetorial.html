@@ -429,7 +429,7 @@ const VAULT='Cerebro Dot';
    rodando a página velha, com os dados novos chegando pelo realtime, e mostrou
    números e linhas que a página nova já não mostra. Agora a página confere de
    tempos em tempos se a versão publicada mudou e, se mudou, recarrega. */
-const VERSAO='2026-12-02T17:14:40';
+const VERSAO='2026-12-02T17:36:34';
 setInterval(async()=>{
   try{
     const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});
@@ -1109,9 +1109,18 @@ function fila(){
   if(!COR){$('fila').innerHTML='<div class="vazio">sem medição ainda.</div>';return;}
   const x=IX(COR), p=PUB(COR), a=ADE(COR);
   const todos=Object.keys((AD&&AD.por_pessoa&&typeof AD.por_pessoa==='object')?AD.por_pessoa:{});
-  const inst=new Set([...(a.instalaram||[]),...(a.provaveis||[])]);
-  const semMigrar=(a.instalaram||[]).filter(n=>!(a.migraram||[]).includes(n));
-  const semInstalar=todos.filter(n=>!inst.has(n));
+  /* 02/12 (Thomas: "atualiza essa area tbm"): "sem o Cérebro" sai do LOG do
+     servidor — quem do escopo nunca chamou o Cérebro desde que o log existe —
+     e não mais da adesão declarada à mão. O /migrar não aparece no log: segue
+     declarado, e a tela diz isso. (Sinal medido testado e descartado em 02/12:
+     "escreve no vault e não publica" acusava quem teve reunião gravada em nome
+     dele pelas sessões do Thomas; e o `pedido` só vem da skill que ainda não
+     subiu no catálogo.) */
+  const noLog=new Set(USO_SERV.filter(r=>(r.chamadas||0)>0).map(r=>r.pessoa));
+  const semInstalar=USO_SERV.length?todos.filter(n=>!noLog.has(n))
+    :(()=>{const inst=new Set([...(a.instalaram||[]),...(a.provaveis||[])]);return todos.filter(n=>!inst.has(n));})();
+  const lista=a.pessoas||a.instalaram||[];
+  const semMigrar=lista.filter(n=>(USO_SERV.length?noLog.has(n):(a.instalaram||[]).includes(n))&&!(a.migraram||[]).includes(n));
   /* [número, rótulo, nomes (ver quais), alarme?] — vermelho só para erro */
   const item=([n,r,nomes,alarme])=>`<div class="fi ${alarme&&n?'alarme':''}" title="${esc((nomes||[]).join(', '))}">
       <span class="nn">${num(n)}</span><span>${esc(r)}</span>
@@ -1127,11 +1136,13 @@ function fila(){
     g3=grupo('Limpar o vault',[[ia.limpar||0,'vazios, conflitos ou caractere quebrado']]);
     $('fila-sub').textContent=`área ${AREA} · .bak e .py sem recorte por área`;
   }else{
-    g1=grupo('Pessoas',[[semInstalar.length,'sem o Cérebro instalado',semInstalar],
-                        [semMigrar.length,'instalaram, falta o /migrar',semMigrar]]);
+    g1=grupo('Pessoas',[[semInstalar.length,USO_SERV.length?'sem uso do Cérebro no log':'sem o Cérebro instalado',semInstalar],
+                        [semMigrar.length,USO_SERV.length?'usam o Cérebro, falta o /migrar (declarado)':'instalaram, falta o /migrar (declarado)',semMigrar]]);
+    /* 02/12: "sumiram do disco" conta só as que SEGUEM no Cérebro (o medidor
+       confere cada uma por metadado); apagar é do Thomas */
     g2=grupo('Publicação',[[p.puladas_ultima??p.puladas??0,'nota(s) sem área, a rotina pula',p.puladas_lista],
                            [p.erros||0,'nota(s) com erro na publicação em 7 dias',p.erros_semana,true],
-                           [x.sumidas||0,'sumiram do disco: apagar no Cérebro']]);
+                           [x.sumidas||0,x.sumidas_estado!==undefined?'sumiram do disco e seguem no Cérebro: apagar lá':'sumiram do disco: apagar no Cérebro',x.sumidas_lista]]);
     g3=grupo('Limpar o vault',[[x.vazias||0,'arquivos vazios'],[x.conflito||0,'cópias de conflito do OneDrive'],
                                [x.utf8||0,'nota com caractere quebrado'],[COR.bak||0,'backups .bak'],
                                [COR.py_no_vault||0,'arquivos de código .py']]);
