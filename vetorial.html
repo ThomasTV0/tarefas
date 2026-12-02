@@ -223,6 +223,17 @@
   .rk .trk i{background:var(--grafite-2)}
   .rk.rot{opacity:.6}.rk.rot .trk i{background:var(--borda-2)}
   @media(max-width:700px){.arow{grid-template-columns:84px minmax(0,1fr) 110px}.rk{grid-template-columns:18px 96px minmax(0,1fr) 50px}}
+  /* uso por pessoa pelo log do servidor (02/12) */
+  .ut-wrap{overflow-x:auto}
+  .ut{width:100%;border-collapse:collapse;font-size:12.5px;min-width:560px}
+  .ut th{font:650 11px var(--fonte);color:var(--texto-sec);text-align:right;padding:4px 8px;border-bottom:1px solid var(--borda)}
+  .ut th:first-child,.ut td:first-child{text-align:left}
+  .ut td{padding:5px 8px;text-align:right;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--borda)}
+  .ut tr:last-child td{border-bottom:0}
+  .ut td.zero{color:var(--borda-2)}
+  .ut td.ruim{color:var(--err);font-weight:650}
+  .ut tr.sem td{color:var(--texto-sec)}
+  .ut small{color:var(--texto-sec);font-size:11px}
   /* fila (28/10, redesenho): sem barras, número em destaque, agrupada pelo
      que a gente faz; nomes ao passar o mouse ou em "ver quais" */
   .fgrupos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
@@ -343,6 +354,11 @@
     </div>
 
     <div class="pn">
+      <h3>Uso por pessoa <span id="up-sub">—</span><span class="recorte" id="up-rec"></span></h3>
+      <div class="ut-wrap" id="up"></div>
+    </div>
+
+    <div class="pn">
       <h3>Fila de trabalho <span id="fila-sub">—</span></h3>
       <div class="fgrupos" id="fila"></div>
     </div>
@@ -379,7 +395,7 @@ const VAULT='Cerebro Dot';
    rodando a página velha, com os dados novos chegando pelo realtime, e mostrou
    números e linhas que a página nova já não mostra. Agora a página confere de
    tempos em tempos se a versão publicada mudou e, se mudou, recarrega. */
-const VERSAO='2026-11-30T16:46:28';
+const VERSAO='2026-12-02T16:45:06';
 setInterval(async()=>{
   try{
     const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});
@@ -430,7 +446,14 @@ const hora=s=>s?String(s).slice(11,16):'';
    parênteses (a mesma nota pulada em 5 execuções não é "5 puladas") */
 const nPul=p=>`${num(p.puladas)} nota(s) pulada(s)${(p.puladas_vezes||0)>(p.puladas||0)?` (${num(p.puladas_vezes)} vezes)`:''}`;
 const nErr=p=>p.erros?`<b style="color:var(--err)">${num(p.erros)} nota(s) com erro${(p.erros_vezes||0)>p.erros?` (${num(p.erros_vezes)} vezes)`:''}</b>`:'0 erro';
-const G1='Índice e publicação', G2='Adoção do time', G3='Corte do vault';
+const G1='Índice e publicação', G2='Adoção do time', G3='Corte do vault', G4='Uso pelo log do servidor';
+/* o log do servidor: linhas de vet_uso_servidor (USO_SERV), por pessoa e dia */
+const LOG_DESDE=n=>iso(new Date(Date.now()-(n-1)*86400000));
+const LOG30=()=>{const ini=LOG_DESDE(30); return USO_SERV.filter(r=>r.data>=ini);};
+const somaLog=(rs,k)=>rs.reduce((s,r)=>s+(r[k]||0),0);
+/* a equipe do escopo (a foto da adoção); sem ela, quem aparece no log */
+const LOG_EQUIPE=()=>{const pp=AD&&AD.por_pessoa&&typeof AD.por_pessoa==='object'?Object.keys(AD.por_pessoa).filter(k=>!k.startsWith('_')):[];
+  return pp.length?pp:[...new Set(USO_SERV.map(r=>r.pessoa))];};
 const METRICAS=[
   {k:'fora_indice', g:G1, rot:'Notas fora do índice', bom:'baixo', hist:'corpus', hoje:true,
    va:d=>{const a=PA_IX(d); return {v:a.fora||0, pe:`de ${num(a.vault||0)} notas da área · ${quando(d)}`};},
@@ -511,10 +534,38 @@ const METRICAS=[
   {k:'portao', g:G3, rot:'Portão do corte', bom:'alto',
    v:d=>POR(d).total?POR(d).prontas:null, den:d=>POR(d).total,
    pe:()=>'condições prontas, com prova · o corte sai quando forem todas'},
+
+  /* 02/12: o log de uso do servidor (tool consultar_log, só sócios), coletado
+     todo dia pelo `vetorial_cli.py uso-log` em vet_uso_servidor. Só contagens.
+     `vj` dá o valor de um conjunto de linhas: o cartão usa os últimos 30 dias,
+     a série usa a janela móvel de 30 dias de cada dia. */
+  {k:'log_pessoas', g:G4, rot:'Pessoas no Cérebro (log)', bom:'alto', hist:'log',
+   vj:rs=>new Set(rs.filter(r=>(r.buscas||0)+(r.leituras||0)>0).map(r=>r.pessoa)).size,
+   den:()=>ESCOPO(),
+   pe:()=>{const rs=LOG30(), t={};
+     rs.forEach(r=>{t[r.pessoa]=(t[r.pessoa]||0)+(r.buscas||0)+(r.leituras||0);});
+     const ps=Object.keys(t).filter(p=>t[p]>0).sort((a,b)=>t[b]-t[a]);
+     const fora=LOG_EQUIPE().filter(p=>!ps.includes(p));
+     return `buscaram ou leram nota em 30 dias${fora.length?` · sem uso: ${esc(fora.join(', '))}`:''}`;}},
+  {k:'log_buscas', g:G4, rot:'Buscas no Cérebro (log)', bom:'alto', hist:'log',
+   vj:rs=>somaLog(rs,'buscas'),
+   pe:()=>{const rs=LOG30(), t=somaLog(rs,'buscas'), th=somaLog(rs.filter(r=>r.pessoa==='Thomas'),'buscas');
+     return t?`${pct(th/t)} do Thomas · 30 dias`:'30 dias';}},
+  {k:'log_leituras', g:G4, rot:'Leituras de nota (log)', bom:'alto',
+   vj:rs=>somaLog(rs.filter(r=>r.pessoa!=='Thomas'),'leituras'),
+   pe:()=>`fora o Thomas (rotinas e scripts rodam com o token dele: ${num(somaLog(LOG30().filter(r=>r.pessoa==='Thomas'),'leituras'))}) · 30 dias`},
+  {k:'log_escritas', g:G4, rot:'Escritas no Cérebro (log)', bom:'alto',
+   vj:rs=>somaLog(rs.filter(r=>r.pessoa!=='Thomas'),'escritas'),
+   pe:()=>`escrever_nota e editar_nota, fora o Thomas (${num(somaLog(LOG30().filter(r=>r.pessoa==='Thomas'),'escritas'))} com as rotinas) · 30 dias`},
+  {k:'log_sem_resultado', g:G4, rot:'Leituras sem resultado (log)', bom:'baixo',
+   vj:rs=>somaLog(rs.filter(r=>r.pessoa!=='Thomas'),'nao_encontrado'),
+   pe:()=>'ler_nota que voltou "Nenhum resultado" (caminho errado, nota de outra área ou apagada), fora o Thomas · 30 dias'},
 ];
-/* de onde cada métrica lê: a foto do painel, a adoção ou as consultas */
+/* de onde cada métrica lê: a foto do painel, a adoção, as consultas ou o log */
 const FONTE={ra:'adocao',escrevendo:'adocao',notas_criadas:'adocao',desconc:'adocao',cobertura:'adocao',
-             consultando:'consultas',consultas:'consultas'};
+             consultando:'consultas',consultas:'consultas',
+             log_pessoas:'log',log_buscas:'log',log_leituras:'log',log_escritas:'log',log_sem_resultado:'log'};
+METRICAS.filter(D=>D.vj).forEach(D=>{ D.v=()=>D.vj(LOG30()); });
 const PADRAO=['fora_indice','publicacao','consultando','ra'];
 /* chave nova: a escolha antiga apontava para dados que saíram (testes, notas
    sem acesso) e deixaria o topo quase vazio */
@@ -530,9 +581,16 @@ let COR=null, SERIE=[], AD=null, ADS=[], CQ=[], PLANO=[], BLOQ=[], CANAL=null, U
 let ESCOLHA=carregarEscolha(), G_ATIVO='ra';
 
 function carregarEscolha(){
+  let v=null;
   try{const s=localStorage.getItem(CHAVE);
-      if(s){const v=JSON.parse(s).filter(k=>METRICAS.some(m=>m.k===k)); if(v.length) return v;}}catch(e){}
-  return PADRAO.slice();
+      if(s){v=JSON.parse(s).filter(k=>METRICAS.some(m=>m.k===k)); if(!v.length) v=null;}}catch(e){}
+  v=v||PADRAO.slice();
+  /* 02/12 (pedido do Thomas: as métricas do log no painel): os dois cartões do
+     log entram uma vez na escolha que já existe; depois, tirar fica valendo */
+  try{ if(!localStorage.getItem('vet_tiles_log_v1')){
+         ['log_pessoas','log_buscas'].forEach(k=>{ if(!v.includes(k)) v.push(k); });
+         localStorage.setItem('vet_tiles_log_v1','1'); localStorage.setItem(CHAVE,JSON.stringify(v)); } }catch(e){}
+  return v;
 }
 function gravarEscolha(){ try{localStorage.setItem(CHAVE,JSON.stringify(ESCOLHA));}catch(e){} }
 
@@ -572,7 +630,7 @@ async function carregar(){
     sb.from('vet_bloqueios').select('*').order('ordem')]);
   /* o export do servidor, se a tabela já existir (sql/schema_vetorial_v3.sql);
      sem ela, o ranking de consulta usa o registro da skill */
-  try{ const u=await sb.from('vet_uso_servidor').select('data,pessoa,notas_distintas').limit(20000);
+  try{ const u=await sb.from('vet_uso_servidor').select('data,pessoa,notas_distintas,chamadas,buscas,leituras,escritas,outras,erros,nao_encontrado').limit(20000);
        USO_SERV=u.error?[]:(u.data||[]); }catch(e){ USO_SERV=[]; }
   if(c.error){
     toast('Erro ao carregar: '+c.error.message);
@@ -606,7 +664,7 @@ function render(){
   $('area-sel').innerHTML=`<option value="">todas</option>`
     +AREAS.map(a=>`<option ${a===AREA?'selected':''}>${a}</option>`).join('');
   $('t-rot').textContent=AREA?`Dados · área ${AREA}`:'Dados';
-  tiles(); timeline(); tarefas(); grafico(); areasCerebro(); usoQuem(); fila();
+  tiles(); timeline(); tarefas(); grafico(); areasCerebro(); usoQuem(); usoPessoas(); fila();
   $('rod-gw').innerHTML = COR
     ? `Cérebro ${COR.health_ok?`<b>no ar</b> · ${num(COR.health_ms)} ms`:'<b>fora</b>'} · medido em ${fmtBR(COR.data)}`
     : 'sem medição';
@@ -638,6 +696,7 @@ function linhaDe(D){ const f=FONTE[D.k]; return f==='adocao'?(AD||{}):(COR||{});
 function valorDe(D){
   const f=FONTE[D.k];
   if(f==='adocao'&&!AD) return null;
+  if(f==='log'&&!USO_SERV.length) return null;
   if(!f&&!COR) return null;
   if(D.hoje&&!temFoto()) return null;
   if(AREA){ if(!D.va) return null;
@@ -647,6 +706,16 @@ function valorDe(D){
 /* pontos {x,y} dos últimos 30 dias, da fonte da métrica */
 function serie(D){
   const f=FONTE[D.k];
+  if(f==='log'){
+    /* janela móvel de 30 dias, um ponto por dia desde o primeiro dia do log */
+    if(!USO_SERV.length||AREA) return [];
+    const prim=USO_SERV.map(r=>r.data).sort()[0], n=Math.min(dias(prim,hojeISO()),400), pts=[];
+    for(let i=n;i>=0;i--){
+      const dia=iso(new Date(Date.now()-i*86400000)), ini=iso(new Date(Date.now()-(i+29)*86400000));
+      pts.push({x:dia,y:D.vj(USO_SERV.filter(r=>r.data>=ini&&r.data<=dia))});
+    }
+    return pts;
+  }
   if(f==='consultas'){
     const pts=[];
     const prim=CONS_TODAS.map(c=>c.data).sort()[0];
@@ -687,7 +756,8 @@ function tiles(){
   const cards=ESCOLHA.map(k=>{
     const D=dado(k); if(!D) return '';
     const {n,cls}=textoTile(D);
-    let pe=''; try{ pe=(FONTE[k]==='adocao'&&!AD)||(!FONTE[k]&&!COR)?'sem medição'
+    let pe=''; try{ pe=(FONTE[k]==='log'&&!USO_SERV.length)?'sem dado do log ainda'
+                       :(FONTE[k]==='adocao'&&!AD)||(!FONTE[k]&&!COR)?'sem medição'
                        :(D.hoje&&!temFoto())?semFoto()
                        :AREA?(D.va?D.va(linhaDe(D)).pe:'sem recorte por área')
                        :(D.pe?D.pe(linhaDe(D)):''); }catch(e){}
@@ -878,8 +948,12 @@ function usoQuem(){
        +'Quem só aparece em "contribuidores" não conta: o campo não tem data.';
   }else{
     if(USO_SERV.length){
-      USO_SERV.filter(r=>r.data>=ini).forEach(r=>{pontos[r.pessoa]=pontos[r.pessoa]||[0,0];pontos[r.pessoa][0]+=(r.notas_distintas||0);});
-      rod='Notas distintas lidas por dia, do registro do servidor (consulta_log).';
+      /* 02/12: buscas (consultar_cerebro) do log do servidor. A leitura fica na
+         tabela "Uso por pessoa": rotinas e scripts leem milhares de notas com
+         o token do Thomas e engoliriam a barra de todo mundo. */
+      USO_SERV.filter(r=>r.data>=ini).forEach(r=>{pontos[r.pessoa]=pontos[r.pessoa]||[0,0,0];
+        pontos[r.pessoa][0]+=(r.buscas||0); pontos[r.pessoa][2]+=(r.leituras||0);});
+      rod='Buscas no Cérebro (consultar_cerebro), do log do servidor. Leituras e escritas estão em "Uso por pessoa", abaixo.';
     }else{
       CONS_TODAS.filter(c=>c.data>=ini).forEach(c=>{pontos[c.pessoa]=pontos[c.pessoa]||[0,0];pontos[c.pessoa][0]+=1;});
       rod='Consultas registradas pela skill; o registro do servidor ainda não chega aqui, então quem não tem a skill nova aparece sem consulta.';
@@ -890,12 +964,53 @@ function usoQuem(){
   const gente=linhas.filter(([p])=>!/rotina/i.test(p)).sort((a,b)=>tot(b[1])-tot(a[1]));
   const rot=linhas.filter(([p])=>/rotina/i.test(p)).sort((a,b)=>tot(b[1])-tot(a[1]));
   const mx=Math.max(...linhas.map(([,v])=>tot(v)),1);
-  const det=v=>USO_MODO==='criacao'?`${num(v[0])} criadas · ${num(v[1])} edições`:'';
+  const det=v=>USO_MODO==='criacao'?`${num(v[0])} criadas · ${num(v[1])} edições`
+              :(USO_SERV.length?`${num(v[0])} buscas · ${num(v[2]||0)} leituras`:'');
   const row=([p,v],i,cls)=>`<div class="rk ${cls}" title="${esc(det(v))}"><span class="ps2">${cls?'':i+1}</span>
       <span>${esc(p)}</span><div class="trk"><i style="width:${(tot(v)/mx)*100}%"></i></div><b>${num(tot(v))}</b></div>`;
   $('uso').innerHTML=(gente.length?gente.map((x,i)=>row(x,i,'')).join(''):'<div class="vazio">sem dado neste recorte.</div>')
     +(rot.length?`<div class="nota-rod" style="margin:8px 0 2px"><b>Rotinas automáticas</b></div>`+rot.map((x,i)=>row(x,i,'rot')).join(''):'')
     +`<div class="nota-rod">${rod}</div>`;
+}
+
+/* ── uso por pessoa (02/12): o log do servidor, uma linha por pessoa ──
+   Pedido do Thomas: "um panorama geral de acesso por pessoas". Só contagens:
+   a busca e o pedido de cada um ficam no servidor, não vêm para o painel.
+   Ordem: dias com uso no recorte, depois buscas. */
+let UP_DIAS=30;
+function usoPessoas(){
+  $('up-rec').innerHTML=RECORTES.map(([n,r])=>
+    `<button class="tab ${n===UP_DIAS?'on':''}" onclick="UP_DIAS=${n};usoPessoas()">${r}</button>`).join('');
+  if(!USO_SERV.length){
+    $('up-sub').textContent='';
+    $('up').innerHTML='<div class="vazio">sem dado do log ainda — rode <code>py vetorial_cli.py uso-log --desde 2026-08-01</code>.</div>';
+    return;
+  }
+  const ini=UP_DIAS?LOG_DESDE(UP_DIAS):'';
+  const P={}, ult={};
+  USO_SERV.forEach(r=>{ if((r.chamadas||0)>0&&r.data>(ult[r.pessoa]||'')) ult[r.pessoa]=r.data; });
+  USO_SERV.filter(r=>r.data>=ini&&(r.chamadas||0)>0).forEach(r=>{
+    const x=P[r.pessoa]=P[r.pessoa]||{dias:new Set(),buscas:0,leituras:0,escritas:0,outras:0,nao:0,erros:0};
+    x.dias.add(r.data); x.buscas+=r.buscas||0; x.leituras+=r.leituras||0; x.escritas+=r.escritas||0;
+    x.outras+=r.outras||0; x.nao+=r.nao_encontrado||0; x.erros+=r.erros||0; });
+  const lin=Object.entries(P).sort((a,b)=>(b[1].dias.size-a[1].dias.size)||(b[1].buscas-a[1].buscas));
+  const equipe=LOG_EQUIPE(), sem=equipe.filter(p=>!P[p]).sort();
+  const prim=USO_SERV.map(r=>r.data).sort()[0];
+  $('up-sub').textContent=`${lin.length} de ${equipe.length} pessoas usaram · ${UP_DIAS?`últimos ${UP_DIAS} dias`:`desde ${fmtBR(prim)}`}`;
+  const c=(v,cls)=>`<td class="${v?(cls||''):'zero'}">${num(v)}</td>`;
+  const linha=([p,x])=>`<tr title="${esc(`outras ferramentas (anexo, histórico, lixeira…): ${num(x.outras)}`)}">
+      <td>${esc(p)}${p==='Thomas'?' <small>com as rotinas</small>':''}</td>
+      ${c(x.dias.size)}${c(x.buscas)}${c(x.leituras)}${c(x.escritas)}${c(x.nao)}${c(x.erros,'ruim')}
+      <td>${ult[p]?diaBR(ult[p]):'—'}</td></tr>`;
+  const linhaSem=p=>`<tr class="sem"><td>${esc(p)}</td><td colspan="6" style="text-align:left">sem uso no período</td>
+      <td>${ult[p]?diaBR(ult[p]):'nunca'}</td></tr>`;
+  $('up').innerHTML=`<table class="ut"><thead><tr><th>Pessoa</th><th>Dias com uso</th><th>Buscas</th><th>Leituras</th>
+      <th>Escritas</th><th>Sem resultado</th><th>Erros</th><th>Último uso</th></tr></thead>
+      <tbody>${lin.map(linha).join('')}${sem.map(linhaSem).join('')}</tbody></table>
+    <div class="nota-rod">Do log de uso do servidor (consultar_log), coletado todo dia pela medição das 10h35; o log começa em ${fmtBR(prim)}.
+      Só contagens: a busca e o pedido de cada um ficam no servidor. Buscas = consultar_cerebro · leituras = ler_nota ·
+      escritas = escrever_nota e editar_nota · sem resultado = ler_nota que voltou "Nenhum resultado".
+      O Thomas inclui as rotinas e os scripts que rodam com o token dele.</div>`;
 }
 
 /* ── fila de trabalho: o que pede uma pessoa, não uma rotina ──
