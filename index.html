@@ -505,8 +505,12 @@ async function carregar(){
   if(error){toast('Erro ao carregar: '+error.message);return;}
   TAREFAS={}; (data||[]).forEach(t=>TAREFAS[t.id]=t); render();
 }
+/* 03/12: o login chama mostrarApp duas vezes (onAuthStateChange + getSession);
+   assinar o canal de novo dava erro no console. Mesma trava da página do Cérebro. */
+let CANAL_RT=null;
 function subscribeRealtime(){
-  sb.channel('rt-tarefas').on('postgres_changes',
+  if(CANAL_RT) return;
+  CANAL_RT=sb.channel('rt-tarefas').on('postgres_changes',
     {event:'*',schema:'public',table:'tarefas'},
     p=>{ if(p.eventType==='DELETE'){delete TAREFAS[p.old.id];}
          else {TAREFAS[p.new.id]=p.new;} render(); }
