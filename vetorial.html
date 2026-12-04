@@ -24,7 +24,8 @@
     --vidro:rgba(246,243,238,.82);--col-bg:rgba(255,255,255,.55);--hover:rgba(255,255,255,.9);
     --done-bg:#F5F7F3;--done-borda:#DDE3D8;--done-txt:#66725F;--done-fraco:#B9C3B3;
     --hd-bg:rgba(34,30,27,.94);--hd-txt:#F4EFE9;--hd-sec:#BDB2A7;--hd-linha:rgba(255,255,255,.08);
-    --brilho:rgba(247,157,99,.30);--brilho-2:rgba(247,157,99,.12);
+    --brilho:rgba(247,157,99,.30);--brilho-2:rgba(247,157,99,.12);--brilho-3:rgba(247,157,99,.08);
+    --luz:rgba(255,255,255,.55);--sombra-fundo:rgba(43,39,36,.04);--grao:.035;
     --r:18px;--r-sm:11px;--r-lg:24px;
     --sombra:inset 0 1px 0 rgba(255,255,255,.75),0 1px 2px rgba(43,39,36,.05),0 10px 28px -14px rgba(43,39,36,.16);
     --sombra-up:inset 0 1px 0 rgba(255,255,255,.75),0 2px 6px rgba(43,39,36,.06),0 22px 44px -18px rgba(43,39,36,.28);
@@ -37,7 +38,7 @@
       color-scheme:dark;
       --grafite-2:#CFC6BC;--grafite-3:#A1978D;
       --laranja-escuro:#FFB487;--laranja-tint:rgba(247,157,99,.14);--laranja-tint-borda:rgba(247,157,99,.32);
-      --bg:#151311;--card:#1F1C19;--suave:#25211E;--borda:rgba(255,255,255,.08);--borda-2:rgba(255,255,255,.16);
+      --bg:#1A1715;--card:#221E1B;--suave:#25211E;--borda:rgba(255,255,255,.08);--borda-2:rgba(255,255,255,.16);
       --texto:#F3EEE8;--texto-sec:#B1A79D;--texto-ter:#8C8279;
       --ok:#7FC79A;--ok-bg:rgba(127,199,154,.13);--err:#FF8E77;--err-bg:rgba(255,142,119,.13);
       --amb:#E9C46A;--amb-bg:rgba(233,196,106,.13);--done:#9FAE99;
@@ -45,7 +46,8 @@
       --vidro:rgba(21,19,17,.80);--col-bg:rgba(255,255,255,.025);--hover:rgba(255,255,255,.07);
       --done-bg:#1C1E1A;--done-borda:rgba(159,174,153,.18);--done-txt:#8F9C89;--done-fraco:#6E786A;
       --hd-bg:rgba(32,29,26,.92);--hd-linha:rgba(255,255,255,.09);
-      --brilho:rgba(247,157,99,.20);--brilho-2:rgba(247,157,99,.07);
+      --brilho:rgba(247,157,99,.24);--brilho-2:rgba(247,157,99,.10);--brilho-3:rgba(247,157,99,.08);
+      --luz:rgba(255,236,220,.045);--sombra-fundo:rgba(0,0,0,.28);--grao:.06;
       --sombra:inset 0 1px 0 rgba(255,255,255,.05),0 1px 2px rgba(0,0,0,.3),0 12px 30px -16px rgba(0,0,0,.6);
       --sombra-up:inset 0 1px 0 rgba(255,255,255,.07),0 2px 6px rgba(0,0,0,.35),0 24px 48px -18px rgba(0,0,0,.7);
     }
@@ -55,9 +57,15 @@
   body{margin:0;font-family:var(--fonte);color:var(--texto);background:var(--bg);
     font-feature-settings:'cv11','ss01';-webkit-font-smoothing:antialiased;position:relative;overflow-x:hidden}
   /* o brilho que "irradia" do canto da marca — luz, não faixa */
-  body::before{content:"";position:fixed;inset:0 0 auto 0;height:520px;pointer-events:none;z-index:0;
-    background:radial-gradient(640px 320px at 9% -120px,var(--brilho),transparent 70%),
-               radial-gradient(520px 260px at 96% -160px,var(--brilho-2),transparent 70%)}
+  /* 04/12: fundo com profundidade (o escuro era um preto chapado): o brilho da marca no alto,
+     um calor fraco embaixo, a luz caindo de cima e um grão bem leve. Preso à tela. */
+  :root{--fundo:radial-gradient(900px 480px at 6% -160px,var(--brilho),transparent 70%),
+    radial-gradient(700px 380px at 100% -180px,var(--brilho-2),transparent 70%),
+    radial-gradient(1100px 620px at 72% 118%,var(--brilho-3),transparent 70%),
+    linear-gradient(180deg,var(--luz),transparent 38%,transparent 62%,var(--sombra-fundo))}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:var(--fundo)}
+  body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:var(--grao);
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");background-size:180px 180px}
   #app,#gate{position:relative;z-index:1}
   ::selection{background:var(--laranja);color:var(--on-laranja)}
   :focus-visible{outline:2px solid var(--laranja-forte);outline-offset:2px}
@@ -419,8 +427,7 @@
   /* faixa no topo da tela: o conteúdo some ao passar por cima do cabeçalho fixo
      (repete o brilho do fundo, preso à tela, para não marcar uma linha) */
   #app.show::before{content:"";position:sticky;top:0;display:block;height:10px;margin-bottom:-10px;z-index:119;
-    background:radial-gradient(640px 320px at 9% -120px,var(--brilho),transparent 70%) fixed,
-               radial-gradient(520px 260px at 96% -160px,var(--brilho-2),transparent 70%) fixed,var(--bg)}
+    background:var(--fundo),var(--bg);background-attachment:fixed}
   @media(max-width:640px){#app.show::before{height:6px;margin-bottom:-6px}}
 </style>
 </head><body>
@@ -540,7 +547,7 @@ const VAULT='Cerebro Dot';
    rodando a página velha, com os dados novos chegando pelo realtime, e mostrou
    números e linhas que a página nova já não mostra. Agora a página confere de
    tempos em tempos se a versão publicada mudou e, se mudou, recarrega. */
-const VERSAO='2026-12-03T14:58:12';
+const VERSAO='2026-12-04T10:45:36';
 setInterval(async()=>{
   try{
     const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});
