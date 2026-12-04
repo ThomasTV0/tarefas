@@ -25,7 +25,7 @@
     --done-bg:#F5F7F3;--done-borda:#DDE3D8;--done-txt:#66725F;--done-fraco:#B9C3B3;
     --hd-bg:rgba(34,30,27,.94);--hd-txt:#F4EFE9;--hd-sec:#BDB2A7;--hd-linha:rgba(255,255,255,.08);
     --brilho:rgba(247,157,99,.30);--brilho-2:rgba(247,157,99,.12);--brilho-3:rgba(247,157,99,.08);
-    --luz:rgba(255,255,255,.55);--sombra-fundo:rgba(43,39,36,.04);--grao:.035;
+    --luz:rgba(255,255,255,.5);--sombra-fundo:rgba(43,39,36,.04);--grao:.03;--vinheta:rgba(43,39,36,.06);
     --r:18px;--r-sm:11px;--r-lg:24px;
     --sombra:inset 0 1px 0 rgba(255,255,255,.75),0 1px 2px rgba(43,39,36,.05),0 10px 28px -14px rgba(43,39,36,.16);
     --sombra-up:inset 0 1px 0 rgba(255,255,255,.75),0 2px 6px rgba(43,39,36,.06),0 22px 44px -18px rgba(43,39,36,.28);
@@ -38,7 +38,7 @@
       color-scheme:dark;
       --grafite-2:#CFC6BC;--grafite-3:#A1978D;
       --laranja-escuro:#FFB487;--laranja-tint:rgba(247,157,99,.14);--laranja-tint-borda:rgba(247,157,99,.32);
-      --bg:#1A1715;--card:#221E1B;--suave:#25211E;--borda:rgba(255,255,255,.08);--borda-2:rgba(255,255,255,.16);
+      --bg:#191715;--card:#221E1B;--suave:#25211E;--borda:rgba(255,255,255,.08);--borda-2:rgba(255,255,255,.16);
       --texto:#F3EEE8;--texto-sec:#B1A79D;--texto-ter:#8C8279;
       --ok:#7FC79A;--ok-bg:rgba(127,199,154,.13);--err:#FF8E77;--err-bg:rgba(255,142,119,.13);
       --amb:#E9C46A;--amb-bg:rgba(233,196,106,.13);--done:#9FAE99;
@@ -46,8 +46,8 @@
       --vidro:rgba(21,19,17,.80);--col-bg:rgba(255,255,255,.025);--hover:rgba(255,255,255,.07);
       --done-bg:#1C1E1A;--done-borda:rgba(159,174,153,.18);--done-txt:#8F9C89;--done-fraco:#6E786A;
       --hd-bg:rgba(32,29,26,.92);--hd-linha:rgba(255,255,255,.09);
-      --brilho:rgba(247,157,99,.24);--brilho-2:rgba(247,157,99,.10);--brilho-3:rgba(247,157,99,.08);
-      --luz:rgba(255,236,220,.045);--sombra-fundo:rgba(0,0,0,.28);--grao:.06;
+      --brilho:rgba(247,157,99,.21);--brilho-2:rgba(247,157,99,.08);--brilho-3:rgba(247,157,99,.045);
+      --luz:rgba(255,240,228,.035);--sombra-fundo:rgba(0,0,0,.3);--grao:.045;--vinheta:rgba(0,0,0,.32);
       --sombra:inset 0 1px 0 rgba(255,255,255,.05),0 1px 2px rgba(0,0,0,.3),0 12px 30px -16px rgba(0,0,0,.6);
       --sombra-up:inset 0 1px 0 rgba(255,255,255,.07),0 2px 6px rgba(0,0,0,.35),0 24px 48px -18px rgba(0,0,0,.7);
     }
@@ -59,10 +59,13 @@
   /* o brilho que "irradia" do canto da marca — luz, não faixa */
   /* 04/12: fundo com profundidade (o escuro era um preto chapado): o brilho da marca no alto,
      um calor fraco embaixo, a luz caindo de cima e um grão bem leve. Preso à tela. */
-  :root{--fundo:radial-gradient(900px 480px at 6% -160px,var(--brilho),transparent 70%),
-    radial-gradient(700px 380px at 100% -180px,var(--brilho-2),transparent 70%),
-    radial-gradient(1100px 620px at 72% 118%,var(--brilho-3),transparent 70%),
-    linear-gradient(180deg,var(--luz),transparent 38%,transparent 62%,var(--sombra-fundo))}
+  /* 04/12 (v2.0.3): mais suave — brilho maior e mais difuso, sem o marrom embaixo, e uma
+     vinheta leve nas bordas para dar profundidade ao centro */
+  :root{--fundo:radial-gradient(1150px 620px at 4% -230px,var(--brilho),transparent 72%),
+    radial-gradient(820px 440px at 100% -240px,var(--brilho-2),transparent 72%),
+    radial-gradient(1300px 760px at 70% 125%,var(--brilho-3),transparent 72%),
+    linear-gradient(180deg,var(--luz),transparent 42%),
+    radial-gradient(150% 115% at 50% 0%,transparent 58%,var(--vinheta))}
   body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:var(--fundo)}
   body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:var(--grao);
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");background-size:180px 180px}
@@ -159,7 +162,7 @@
   /* escuro: texto escuro sobre os fundos claros/vivos (contraste AA conferido) */
   @media (prefers-color-scheme:dark){.pz-late{color:#2A0F08!important}.barra.done{color:#151311!important}}
   /* ═══ fim do TEMA DOT ═══ */
-  /* ── Tasks: o quadro ocupa a tela no desktop; no celular a página rola ── */
+  /* ── Tasks: a agenda ocupa a tela no desktop; no celular a página rola ── */
   html,body{height:100%}
   body{display:flex;flex-direction:column}
   #app{display:none}#app.show{display:flex;flex-direction:column;flex:1;min-height:0}
@@ -201,8 +204,6 @@
   .sd{width:8px;height:8px;border-radius:50%;flex:0 0 8px}
   .sd-todo{background:var(--grafite-3)}.sd-doing{background:var(--laranja)}
   .sd-blocked{background:var(--err)}.sd-done{background:var(--ok)}
-  .col-head.clik{cursor:pointer;border-radius:14px}
-  .col-head.clik:hover{background:var(--hover)}
   .col-volta{margin-left:6px;font:600 11.5px var(--fonte);border:1px solid var(--borda-2);background:var(--card);
     color:var(--texto-sec);border-radius:999px;padding:4px 11px;cursor:pointer}
   .col-volta:hover{border-color:var(--laranja);color:var(--laranja-escuro)}
@@ -216,9 +217,8 @@
   .bar .chkf{font-size:12.5px;color:var(--texto-sec);display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;padding:0 4px}
   .bar .chkf input{accent-color:var(--laranja-forte)}.bar .fim{margin-left:auto}
 
-  .board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;
-    width:calc(100% - 24px);max-width:1360px;margin:0 auto;padding:14px 0 18px;flex:1;min-height:0;align-items:start}
-  .board.sem-done{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .board{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;
+    width:calc(100% - 24px);max-width:1360px;margin:0 auto;padding:16px 0 18px;flex:1;min-height:0;align-items:start}
   .coluna{display:flex;flex-direction:column;min-height:140px;max-height:100%;min-width:0;
     background:var(--col-bg);border:1px solid var(--borda);border-radius:var(--r-lg)}
   .col-head{display:flex;align-items:center;gap:9px;padding:13px 14px 10px 16px}
@@ -306,13 +306,12 @@
   .rodape .mini{width:8px;height:8px;border-radius:50%;background:var(--laranja);flex:none}
   .rodape b{color:var(--texto-sec);font-weight:600}
 
-  @media (max-width:1150px){.board,.board.sem-done{grid-template-columns:repeat(2,minmax(0,1fr))}}
   @media (max-width:660px){
     /* no celular a página rola inteira: nada de altura presa à tela (era o que
-       fazia o rodapé subir por cima do quadro) */
+       fazia o rodapé subir por cima da lista) */
     html,body{height:auto}
     #app.show{flex:none;min-height:auto}
-    .board,.board.sem-done{grid-template-columns:minmax(0,1fr);flex:none;width:calc(100% - 16px)}
+    .board{grid-template-columns:minmax(0,1fr);flex:none;width:calc(100% - 16px)}
     .coluna{max-height:none}.lista{overflow:visible}
     /* no celular a barra é alta demais para ficar presa no topo: rola com a página */
     .bar{width:calc(100% - 16px);position:static;padding:8px}
@@ -327,12 +326,6 @@
   }
 
   /* ── vista Agenda (v2) ── */
-  .vtog{display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--grafite);border:1px solid var(--borda)}
-  .vt{font:600 12.5px var(--fonte);border:none;background:transparent;color:#CFC6BC;padding:7px 14px;border-radius:999px;cursor:pointer;
-    transition:background .2s var(--ease),color .2s}
-  .vt:hover{color:#fff;background:rgba(255,255,255,.08)}
-  .vt.on{background:var(--laranja);color:var(--on-laranja)}
-  @media (prefers-color-scheme:dark){.vtog{background:rgba(255,255,255,.05)}}
   .board.agenda{grid-template-columns:minmax(0,1fr) minmax(300px,380px)!important;grid-template-rows:minmax(0,1fr);gap:18px}
   .board.agenda.sem-done{grid-template-columns:minmax(0,1fr)!important}
   .ag-main{display:flex;flex-direction:column;gap:22px;min-width:0;max-height:100%;overflow-y:auto;padding:4px 4px 8px}
@@ -365,8 +358,37 @@
   @media (max-width:1150px){.board.agenda{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto;flex:none;min-height:auto}
     .ag-main,.ag-feitas{max-height:none;overflow:visible}.ag-flist{overflow:visible}
     html,body{height:auto}#app.show{flex:none;min-height:auto}}
-  @media (max-width:660px){.ag-main{max-height:none;overflow:visible;padding:0}.ag-lista{grid-template-columns:minmax(0,1fr)}
-    .vtog{flex:1}.vt{flex:1}}
+  @media (max-width:660px){.ag-main{max-height:none;overflow:visible;padding:0}.ag-lista{grid-template-columns:minmax(0,1fr)}}
+
+  /* ── cards v2.0.3: mais respiro e hierarquia — título em cima de tudo, prazo e status numa
+     linha de pílulas, prioridade como selo discreto à direita, área/projeto/cliente embaixo ── */
+  .ag-lista{gap:14px}
+  .card{padding:16px 18px 12px 20px;border-radius:18px;
+    background:linear-gradient(180deg,color-mix(in srgb,var(--card) 94%,#fff 6%),var(--card) 46%);
+    border:1px solid var(--borda);box-shadow:var(--sombra)}
+  @media (prefers-color-scheme:dark){.card{background:linear-gradient(180deg,color-mix(in srgb,var(--card) 92%,#fff 8%),var(--card) 52%)}}
+  .card::before{left:0;top:14px;bottom:14px;width:3px;border-radius:0 4px 4px 0}
+  .card:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--laranja) 45%,var(--borda));
+    box-shadow:var(--sombra-up),0 0 0 4px rgba(247,157,99,.08)}
+  .card-top{margin-bottom:11px;gap:10px;align-items:flex-start}
+  .card-titulo{font-size:15.5px;font-weight:640;line-height:1.35;letter-spacing:-.02em;color:var(--texto)}
+  .card .lnk{display:inline-flex;align-items:center;gap:6px;margin-top:2px;padding:4px 10px 4px 8px;border-radius:999px;
+    background:var(--laranja-tint);font-size:11.5px;max-width:100%}
+  .card .lnk:hover{text-decoration:none;filter:brightness(1.04)}
+  .card-links{margin-top:10px}
+  .card-chips{margin-top:12px;gap:6px}
+  .card-notas{margin-top:12px;padding-top:10px;border-top:1px solid var(--borda);font-size:12.5px;line-height:1.55;
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+  .card:hover .card-notas,.card:focus-within .card-notas{-webkit-line-clamp:unset;display:block}
+  .prio{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:3px 9px;border-radius:999px;
+    background:var(--tinta);margin-left:auto;flex:none}
+  .prio.prio-critica{background:var(--err-bg)}.prio.prio-alta{background:var(--laranja-tint)}
+  .card-acoes{margin-top:10px;padding-top:8px;border-top:1px solid transparent;transition:opacity .2s,border-color .2s}
+  .card:hover .card-acoes,.card:focus-within .card-acoes{border-top-color:var(--borda)}
+  .ag-tit{font-size:19px;margin-bottom:12px}
+  .ag-tit .col-cnt{font-size:11.5px}
+  .ag-faixa+.ag-faixa{padding-top:4px}
+  .board.foco .coluna{background:transparent;border-color:transparent}
 </style>
 </head><body>
 
@@ -400,7 +422,6 @@
     </div>
   </div>
   <div class="bar">
-    <div class="vtog" role="group" aria-label="Vista"><button class="vt" data-v="agenda" onclick="setVista('agenda')" title="Abertas por prazo (tecla V)">Agenda</button><button class="vt" data-v="quadro" onclick="setVista('quadro')" title="Quadro por status (tecla V)">Quadro</button></div>
     <div class="snav" id="snav"></div>
     <button class="btn btn-p" onclick="novo('todo')">+ Nova</button><span class="quebra"></span>
     <input type="text" id="f-busca" placeholder="buscar…" oninput="render()">
@@ -416,7 +437,7 @@
   <div class="board" id="board"></div>
   <div class="rodape"><span class="mini"></span>
     <span><b>Dot Investimentos</b> · <span id="rod-n">0</span> tarefa(s) · Supabase (realtime) ·
-      <b>V</b> troca Agenda/Quadro, <b>1–4</b> abre um status, <b>0</b> volta, <b>N</b> nova · <span id="rod-uid"></span></span>
+      <b>1–4</b> abre um status, <b>0</b> volta à agenda, <b>N</b> nova · <span id="rod-uid"></span></span>
   </div>
 </div>
 
@@ -469,12 +490,10 @@ const SLABEL={todo:'A fazer',doing:'Em andamento',blocked:'Bloqueado',done:'Feit
 const SCURTO={todo:'A fazer',doing:'Andamento',blocked:'Bloqueado',done:'Feito'};
 const TECLA={'1':'todo','2':'doing','3':'blocked','4':'done'};
 let FOCO=(()=>{try{const v=localStorage.getItem('foco');return STATUS.includes(v)?v:null;}catch(e){return null;}})();
-/* v2 (03/12/2026): duas vistas — Agenda (padrão) e Quadro (o kanban de antes) */
-let VISTA=(()=>{try{return localStorage.getItem('vista')==='quadro'?'quadro':'agenda';}catch(e){return 'agenda';}})();
+/* v2.0.3 (04/12/2026): o Quadro saiu a pedido do Thomas. A página é a Agenda; clicar num
+   status (ou 1–4) abre só ele, e 0/Esc volta. O modo "quadro" salvo no navegador é esquecido. */
+try{localStorage.removeItem('vista');}catch(e){}
 let AG_TODAS=false;
-function setVista(v){VISTA=v;try{localStorage.setItem('vista',v);}catch(e){}
-  if(FOCO){FOCO=null;try{localStorage.removeItem('foco');}catch(e){}} render();}
-const naAgenda=()=>!FOCO&&VISTA==='agenda';
 const DIAS=['segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado','domingo'];
 const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 
@@ -571,7 +590,7 @@ function linksHTML(links){
   if(!links||!links.length)return '';
   return '<div class="card-links">'+links.map(ln=>{
     const url='obsidian://open?vault='+encodeURIComponent(OBSIDIAN_VAULT)+'&file='+encodeURIComponent(ln);
-    const base=String(ln).split('/').pop();
+    const base=String(ln).split(/[\\/]/).pop();
     return `<a class="lnk" draggable="false" href="${esc(url)}" title="${esc(ln)}">◈ ${esc(base)}</a>`;
   }).join('')+'</div>';
 }
@@ -584,7 +603,7 @@ function cmp(a,b){for(let i=0;i<Math.max(a.length,b.length);i++){if(a[i]===b[i])
 function cardHTML(t){
   const done=t.status==='done', pv=PRIO[t.prioridade]||['•',t.prioridade];
   const prio=`<span class="prio prio-${esc(t.prioridade)}">${pv[0]} ${esc(pv[1])}</span>`;
-  const topo=done?`<span class="done-chip">✓ ${esc(fmtBR(t.concluido_em).slice(0,5))}</span>${prio}`:`<span class="ct-l">${naAgenda()?statusChip(t.status):''}${prazoBadge(t.prazo,t.status)}</span>${prio}`;
+  const topo=done?`<span class="done-chip">✓ ${esc(fmtBR(t.concluido_em).slice(0,5))}</span>${prio}`:`<span class="ct-l">${FOCO?'':statusChip(t.status)}${prazoBadge(t.prazo,t.status)}</span>${prio}`;
   let chips='';
   if(t.area)chips+=`<span class="chip chip-area">${esc(t.area)}</span>`;
   if(t.projeto)chips+=`<span class="chip">${esc(t.projeto)}</span>`;
@@ -626,7 +645,7 @@ function focar(s){
   render(); window.scrollTo({top:0,behavior:'smooth'});
 }
 function snavHTML(vis,feito){
-  let h=`<button class="sp${FOCO?'':' on'}" onclick="focar(null)" title="Quadro inteiro (tecla 0)">▦</button>`;
+  let h=`<button class="sp${FOCO?'':' on'}" onclick="focar(null)" title="Agenda (tecla 0)">Agenda</button>`;
   for(const s of STATUS){
     if(s==='done'&&!feito)continue;
     h+=`<button class="sp${FOCO===s?' on':''}" data-status="${s}" onclick="focar('${s}')"
@@ -672,6 +691,19 @@ function agendaHTML(vis,feito){
   }
   return `<div class="ag-main">${main}</div>${side}`;
 }
+/* um status só, em grade: o que abre ao clicar num status da barra (ou 1–4) */
+function focoHTML(s,grupo,visivel){
+  const na=grupo[s], vis=visivel[s];
+  const cards=vis.map(cardHTML).join('')||`<div class="vazio">Nada em ${SLABEL[s].toLowerCase()}.</div>`;
+  const cnt=(vis.length===na.length)?na.length:`${vis.length} de ${na.length}`;
+  return `<div class="coluna col-${s}" data-status="${s}">
+    <div class="col-head"><span class="col-dot"></span><span class="col-tit">${SLABEL[s]}</span>
+    <span class="col-cnt">${cnt}</span>
+    <button class="col-volta" onclick="focar(null)" title="Voltar à agenda (Esc)">← agenda</button>
+    <button class="col-add" onclick="novo('${s}')" title="Nova tarefa aqui">+</button></div>
+    <div class="lista" data-status="${s}" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="drop(event)">${cards}</div>
+  </div>`;
+}
 function render(){
   const arr=Object.values(TAREFAS);
   opts($('f-area'),[...new Set(arr.map(t=>t.area).filter(Boolean))].sort());
@@ -688,27 +720,8 @@ function render(){
   const board=$('board');
   board.classList.toggle('foco',!!FOCO);
   board.classList.toggle('sem-done',!feito&&!FOCO);
-  board.classList.toggle('agenda',naAgenda());
-  document.querySelectorAll('.vt').forEach(b=>b.classList.toggle('on',!FOCO&&b.dataset.v===VISTA));
-  let html='';
-  for(const s of (FOCO?[FOCO]:STATUS)){
-    if(s==='done'&&!feito&&!FOCO)continue;
-    const na=grupo[s], vis=visivel[s];
-    const cards=vis.map(cardHTML).join('') ||
-      `<div class="vazio">${FOCO?'Nada em '+SLABEL[s].toLowerCase()+'.':'Arraste tarefas para cá'}</div>`;
-    const cnt=(vis.length===na.length)?na.length:`${vis.length} de ${na.length}`;
-    const volta=FOCO?`<button class="col-volta" onclick="event.stopPropagation();focar(null)"
-      title="Voltar ao quadro (Esc)">← quadro</button>`:'';
-    html+=`<div class="coluna col-${s}" data-status="${s}">
-      <div class="col-head clik" onclick="focar('${s}')"
-        title="${FOCO?'Voltar ao quadro':'Abrir só '+SLABEL[s]}">
-      <span class="col-dot"></span><span class="col-tit">${SLABEL[s]}</span>
-      <span class="col-cnt">${cnt}</span>${volta}
-      <button class="col-add" onclick="event.stopPropagation();novo('${s}')" title="Nova tarefa aqui">+</button></div>
-      <div class="lista" data-status="${s}" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="drop(event)">${cards}</div>
-    </div>`;
-  }
-  board.innerHTML=naAgenda()?agendaHTML(visivel,feito):html;
+  board.classList.toggle('agenda',!FOCO);
+  board.innerHTML=FOCO?focoHTML(FOCO,grupo,visivel):agendaHTML(visivel,feito);
   // contadores
   const hoje=hojeLocal(), lim=maisDias(hoje,7); let atr=0,hj=0,sem=0,ab=0;
   arr.forEach(t=>{if(t.status==='done')return;ab++;const pz=t.prazo;if(!pz)return;
@@ -780,7 +793,6 @@ document.addEventListener('keydown',e=>{
   if(modalAberto()||['INPUT','TEXTAREA','SELECT'].includes(tag))return;
   if(e.key==='n'||e.key==='N'){e.preventDefault();novo('todo');return;}
   if(e.key==='0'){e.preventDefault();focar(null);return;}
-  if(e.key==='v'||e.key==='V'){e.preventDefault();setVista(VISTA==='agenda'?'quadro':'agenda');return;}
   if(TECLA[e.key]){e.preventDefault();focar(TECLA[e.key]);}
 });
 document.addEventListener('mousedown',e=>{_downBackdrop=!!(e.target&&e.target.id==='modal');});
